@@ -133,20 +133,21 @@ private enum class AppDestination(
 @Composable
 private fun KartuSantriRoot(nfcCardReader: NfcCardReader) {
     val context = LocalContext.current
-    val isFirebaseReady = remember(context) {
+    val auth = remember(context) {
         try {
-            FirebaseApp.getApps(context).isNotEmpty() || FirebaseApp.initializeApp(context) != null
+            val ready = FirebaseApp.getApps(context).isNotEmpty() ||
+                FirebaseApp.initializeApp(context) != null
+            if (ready) Firebase.auth else null
         } catch (_: Exception) {
-            false
+            null
         }
     }
 
-    if (!isFirebaseReady) {
+    if (auth == null) {
         FirebaseConfigRequiredScreen()
         return
     }
 
-    val auth = remember { Firebase.auth }
     val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
     val user = currentUser
 
