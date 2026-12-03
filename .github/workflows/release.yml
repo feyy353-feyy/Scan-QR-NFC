@@ -53,28 +53,45 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ ! -f ".env.example" ] && [ ! -f ".env" ]; then
             touch .env.example
           fi
 
-          if [ -f "debug.keystore.base64" ] && [ ! -f "debug.keystore" ]; then
-            base64 --decode debug.keystore.base64 > debug.keystore
-          elif [ ! -f "debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+          if [ ! -f "debug.keystore" ]; then
+            if [ -n "${DEBUG_KEYSTORE_BASE64}" ]; then
+              printf '%s' "${DEBUG_KEYSTORE_BASE64}" | base64 --decode > debug.keystore
+            elif [ -f "debug.keystore.base64" ]; then
+              base64 --decode debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
           fi
 
-          if [ ! -f "app/google-services.json" ] && [ -n "${GOOGLE_SERVICES_JSON_BASE64}" ]; then
-            printf '%s' "${GOOGLE_SERVICES_JSON_BASE64}" | base64 --decode > app/google-services.json
+          if [ ! -f "app/google-services.json" ]; then
+            if [ -n "${GOOGLE_SERVICES_JSON}" ]; then
+              printf '%s' "${GOOGLE_SERVICES_JSON}" > app/google-services.json
+            elif [ -n "${GOOGLE_SERVICES_JSON_BASE64}" ]; then
+              printf '%s' "${GOOGLE_SERVICES_JSON_BASE64}" | base64 --decode > app/google-services.json
+            fi
+          fi
+
+          if [ -f "app/google-services.json" ]; then
+            echo "HAS_GOOGLE_SERVICES=true" >> "${GITHUB_ENV}"
+          else
+            echo "::warning::app/google-services.json tidak ditemukan! Tambahkan secret GOOGLE_SERVICES_JSON agar Firebase & Google Sign-In aktif."
+            echo "HAS_GOOGLE_SERVICES=false" >> "${GITHUB_ENV}"
           fi
 
           if [ -n "${KEYSTORE_BASE64}" ] && [ -n "${STORE_PASSWORD}" ] && [ -n "${KEY_PASSWORD}" ]; then
@@ -145,7 +162,8 @@ jobs:
           make_latest: true
           files: release-assets/*
           body: |
-            Rilis otomatis aplikasi **Kartu Santri** (`${{ env.RELEASE_TAG }}`, build `${{ env.BUILD_VARIANT }}`).
+            Rilis otomatis aplikasi **Kartu Santri** (`${{ env.RELEASE_TAG }}`, build `${{ env.BUILD_VARIANT }}`, Firebase config: `${{ env.HAS_GOOGLE_SERVICES }}`).
 
             - Unduh file `.apk` pada bagian **Assets** di bawah untuk langsung dipasang di perangkat Android.
+            - Jika `Firebase config: false`, tambahkan GitHub Secret `GOOGLE_SERVICES_JSON` (salin isi file `app/google-services.json` dari editor AI Studio) agar login Google & sinkronisasi cloud aktif.
             - Untuk menghasilkan APK & AAB bertanda tangan rilis (Play Store), tambahkan GitHub Secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`, dan `KEY_PASSWORD` (alias keystore: `upload`).

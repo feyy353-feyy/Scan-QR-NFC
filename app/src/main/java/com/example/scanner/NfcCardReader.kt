@@ -41,12 +41,23 @@ class NfcCardReader {
     }
 
     fun enable(activity: Activity) {
-        val adapter = NfcAdapter.getDefaultAdapter(activity)
+        val adapter = try {
+            NfcAdapter.getDefaultAdapter(activity)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to access NfcAdapter", e)
+            null
+        }
         if (adapter == null) {
             _hardwareStatus.value = NfcHardwareStatus.UNSUPPORTED
             return
         }
-        if (!adapter.isEnabled) {
+        val enabled = try {
+            adapter.isEnabled
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to query NFC state", e)
+            false
+        }
+        if (!enabled) {
             _hardwareStatus.value = NfcHardwareStatus.DISABLED
             return
         }
@@ -67,7 +78,11 @@ class NfcCardReader {
     }
 
     fun disable(activity: Activity) {
-        val adapter = NfcAdapter.getDefaultAdapter(activity) ?: return
+        val adapter = try {
+            NfcAdapter.getDefaultAdapter(activity)
+        } catch (_: Exception) {
+            null
+        } ?: return
         try {
             adapter.disableReaderMode(activity)
         } catch (e: Exception) {
