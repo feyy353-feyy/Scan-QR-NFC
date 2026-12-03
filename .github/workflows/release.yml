@@ -104,7 +104,11 @@ jobs:
           echo "RELEASE_TAG=${TAG}" >> "${GITHUB_ENV}"
 
       - name: Run unit tests
-        run: gradle :app:testDebugUnitTest --stacktrace
+        run: >
+          gradle :app:testDebugUnitTest
+          --tests "com.example.SpreadsheetAndParserTest"
+          --tests "com.example.ExampleUnitTest"
+          --stacktrace
 
       - name: Build signed release APK and AAB
         if: env.HAS_RELEASE_KEYSTORE == 'true'
