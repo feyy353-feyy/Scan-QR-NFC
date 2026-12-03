@@ -1,0 +1,164 @@
+{
+  "entities": {
+    "SantriRecord": {
+      "title": "SantriRecord",
+      "description": "Data santri beserta hasil pemindaian kode QR, chip NFC, dan tautan nomor baris Google Sheet.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pengguna pemilik data santri."
+        },
+        "nama": {
+          "type": "string",
+          "description": "Nama lengkap santri (1-120 karakter)."
+        },
+        "nis": {
+          "type": "string",
+          "description": "Nomor Induk Santri opsional (0-60 karakter)."
+        },
+        "kelas": {
+          "type": "string",
+          "description": "Kelas, kamar, atau asrama santri (0-80 karakter)."
+        },
+        "qrCode": {
+          "type": "string",
+          "description": "Isi kode QR atau barcode yang dipindai dari kartu santri (0-1024 karakter)."
+        },
+        "nfcUid": {
+          "type": "string",
+          "description": "UID heksadesimal chip NFC kartu santri (0-128 karakter)."
+        },
+        "nfcPayload": {
+          "type": "string",
+          "description": "Isi pesan NDEF dari chip NFC bila tersedia (0-2048 karakter)."
+        },
+        "nfcTech": {
+          "type": "string",
+          "description": "Daftar teknologi chip NFC yang terdeteksi (0-160 karakter)."
+        },
+        "catatan": {
+          "type": "string",
+          "description": "Catatan tambahan untuk kartu atau santri (0-500 karakter)."
+        },
+        "sheetRowNumber": {
+          "type": "integer",
+          "description": "Nomor baris (1-based) santri pada Google Sheet yang terhubung (0 jika belum terhubung)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen (wajib menggunakan FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir dokumen (wajib menggunakan FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "nama",
+        "nis",
+        "kelas",
+        "qrCode",
+        "nfcUid",
+        "nfcPayload",
+        "nfcTech",
+        "catatan",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SheetConfig": {
+      "title": "SheetConfig",
+      "description": "Konfigurasi koneksi Google Sheet aktif milik pengguna (tanpa menyimpan token OAuth).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pengguna pemilik konfigurasi."
+        },
+        "spreadsheetId": {
+          "type": "string",
+          "description": "ID Spreadsheet Google Sheets."
+        },
+        "spreadsheetTitle": {
+          "type": "string",
+          "description": "Judul file Google Sheets."
+        },
+        "sheetName": {
+          "type": "string",
+          "description": "Nama tab/sheet aktif."
+        },
+        "nameColIndex": {
+          "type": "integer",
+          "description": "Indeks kolom Nama (0-based)."
+        },
+        "nisColIndex": {
+          "type": "integer",
+          "description": "Indeks kolom NIS (0-based, -1 jika tidak ada)."
+        },
+        "kelasColIndex": {
+          "type": "integer",
+          "description": "Indeks kolom Kelas (0-based, -1 jika tidak ada)."
+        },
+        "qrColIndex": {
+          "type": "integer",
+          "description": "Indeks kolom Kode QR (0-based)."
+        },
+        "nfcUidColIndex": {
+          "type": "integer",
+          "description": "Indeks kolom UID NFC (0-based)."
+        },
+        "nfcPayloadColIndex": {
+          "type": "integer",
+          "description": "Indeks kolom Isi NDEF NFC (0-based, -1 jika tidak ada)."
+        },
+        "autoSyncOnScan": {
+          "type": "boolean",
+          "description": "Apakah hasil pindai QR/NFC otomatis dikirim ke baris Google Sheet."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen (wajib FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir (wajib FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "spreadsheetId",
+        "spreadsheetTitle",
+        "sheetName",
+        "nameColIndex",
+        "nisColIndex",
+        "kelasColIndex",
+        "qrColIndex",
+        "nfcUidColIndex",
+        "nfcPayloadColIndex",
+        "autoSyncOnScan",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/santri/{santriId}": {
+      "schema": {
+        "$ref": "#/entities/SantriRecord"
+      },
+      "description": "Koleksi data santri dan hasil pindai kartu QR/NFC milik masing-masing pengguna."
+    },
+    "/users/{userId}/sheetConfig/{configId}": {
+      "schema": {
+        "$ref": "#/entities/SheetConfig"
+      },
+      "description": "Konfigurasi Google Sheet terhubung milik pengguna."
+    }
+  }
+}

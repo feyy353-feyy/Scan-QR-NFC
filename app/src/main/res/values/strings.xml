@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">Kartu Santri</string>
+    <string name="app_tagline">Pemindai QR &amp; Chip NFC ke Excel / Sheets</string>
+    <string name="sign_in_with_google">Masuk dengan Google</string>
+    <string name="sign_in_subtitle">Masuk untuk menyimpan daftar santri dan hasil pemindaian QR serta NFC secara aman di cloud.</string>
+    <string name="nav_santri">Santri</string>
+    <string name="nav_scan">Pindai</string>
+    <string name="nav_export">Sheet</string>
+    <string name="action_add_santri">Tambah Santri</string>
+    <string name="action_import_list">Impor Daftar</string>
+    <string name="action_export_xlsx">Ekspor Excel (.xlsx)</string>
+    <string name="action_export_csv">Ekspor CSV / Sheets</string>
+    <string name="action_share_xlsx">Bagikan File Excel</string>
+    <string name="action_copy_tsv">Salin untuk Google Sheets</string>
+    <string name="action_sign_out">Keluar</string>
+    <string name="camera_permission_title">Izin Kamera Diperlukan</string>
+    <string name="camera_permission_desc">Berikan izin kamera untuk memindai kode QR pada kartu santri secara langsung.</string>
+    <string name="camera_permission_grant">Izinkan Kamera</string>
+    <string name="nfc_ready">NFC Aktif — Tempelkan kartu santri di belakang HP</string>
+    <string name="nfc_disabled">NFC Nonaktif — Aktifkan di Pengaturan untuk membaca chip kartu</string>
+    <string name="nfc_unsupported">Perangkat ini tidak memiliki sensor NFC</string>
+    <string name="cd_app_hero">Ilustrasi kartu santri QR dan NFC</string>
+    <string name="cd_empty_santri">Ilustrasi daftar santri kosong</string>
+    <string name="cd_search">Cari santri</string>
+    <string name="cd_clear_search">Hapus pencarian</string>
+    <string name="cd_flash_toggle">Nyalakan atau matikan lampu kilat</string>
+    <string name="cd_delete_santri">Hapus santri</string>
+    <string name="cd_edit_santri">Ubah data santri</string>
+    <string name="cd_scan_card">Pindai kartu santri</string>
+    <string name="cd_sign_out">Keluar dari akun</string>
+    <string name="cd_open_nfc_settings">Buka pengaturan NFC</string>
+</resources>

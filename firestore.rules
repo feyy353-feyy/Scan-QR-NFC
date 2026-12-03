@@ -1,0 +1,165 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSantri(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.nama is string &&
+        data.nama.size() >= 1 &&
+        data.nama.size() <= 120 &&
+        data.nis is string &&
+        data.nis.size() <= 60 &&
+        data.kelas is string &&
+        data.kelas.size() <= 80 &&
+        data.qrCode is string &&
+        data.qrCode.size() <= 1024 &&
+        data.nfcUid is string &&
+        data.nfcUid.size() <= 128 &&
+        data.nfcPayload is string &&
+        data.nfcPayload.size() <= 2048 &&
+        data.nfcTech is string &&
+        data.nfcTech.size() <= 160 &&
+        data.catatan is string &&
+        data.catatan.size() <= 500 &&
+        (!('sheetRowNumber' in data) || (data.sheetRowNumber is int && data.sheetRowNumber >= 0 && data.sheetRowNumber <= 100000)) &&
+        data.createdAt is timestamp &&
+        data.createdAt <= request.time &&
+        data.updatedAt is timestamp &&
+        data.updatedAt <= request.time;
+    }
+
+    function isValidSheetConfig(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.spreadsheetId is string &&
+        data.spreadsheetId.size() >= 10 &&
+        data.spreadsheetId.size() <= 128 &&
+        data.spreadsheetId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.spreadsheetTitle is string &&
+        data.spreadsheetTitle.size() <= 200 &&
+        data.sheetName is string &&
+        data.sheetName.size() >= 1 &&
+        data.sheetName.size() <= 120 &&
+        data.nameColIndex is int && data.nameColIndex >= 0 && data.nameColIndex <= 50 &&
+        data.nisColIndex is int && data.nisColIndex >= -1 && data.nisColIndex <= 50 &&
+        data.kelasColIndex is int && data.kelasColIndex >= -1 && data.kelasColIndex <= 50 &&
+        data.qrColIndex is int && data.qrColIndex >= 0 && data.qrColIndex <= 50 &&
+        data.nfcUidColIndex is int && data.nfcUidColIndex >= 0 && data.nfcUidColIndex <= 50 &&
+        data.nfcPayloadColIndex is int && data.nfcPayloadColIndex >= -1 && data.nfcPayloadColIndex <= 50 &&
+        data.autoSyncOnScan is bool &&
+        data.createdAt is timestamp &&
+        data.createdAt <= request.time &&
+        data.updatedAt is timestamp &&
+        data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/santri/{santriId} {
+      allow get: if isOwner(userId) && isValidId(santriId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(santriId) &&
+        incoming().keys().hasAll([
+          'userId', 'nama', 'nis', 'kelas', 'qrCode',
+          'nfcUid', 'nfcPayload', 'nfcTech', 'catatan',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'nama', 'nis', 'kelas', 'qrCode',
+          'nfcUid', 'nfcPayload', 'nfcTech', 'catatan',
+          'sheetRowNumber', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidSantri(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(santriId) &&
+        isValidSantri(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Action: Update santri profile details
+          incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'nis', 'kelas', 'catatan', 'updatedAt']) ||
+          // Action: Update QR code scan result
+          incoming().diff(existing()).affectedKeys().hasOnly(['qrCode', 'updatedAt']) ||
+          // Action: Update NFC chip scan result
+          incoming().diff(existing()).affectedKeys().hasOnly(['nfcUid', 'nfcPayload', 'nfcTech', 'updatedAt']) ||
+          // Action: Update combined QR + NFC scan result
+          incoming().diff(existing()).affectedKeys().hasOnly(['qrCode', 'nfcUid', 'nfcPayload', 'nfcTech', 'updatedAt']) ||
+          // Action: Link or sync row with Google Sheet
+          incoming().diff(existing()).affectedKeys().hasOnly(['sheetRowNumber', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'nis', 'kelas', 'qrCode', 'nfcUid', 'nfcPayload', 'sheetRowNumber', 'updatedAt']) ||
+          // Action: Full santri record edit
+          incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'nis', 'kelas', 'qrCode', 'nfcUid', 'nfcPayload', 'nfcTech', 'catatan', 'sheetRowNumber', 'updatedAt'])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(santriId);
+    }
+
+    match /users/{userId}/sheetConfig/{configId} {
+      allow get: if isOwner(userId) && isValidId(configId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(configId) &&
+        incoming().keys().hasAll([
+          'userId', 'spreadsheetId', 'spreadsheetTitle', 'sheetName',
+          'nameColIndex', 'nisColIndex', 'kelasColIndex',
+          'qrColIndex', 'nfcUidColIndex', 'nfcPayloadColIndex',
+          'autoSyncOnScan', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'spreadsheetId', 'spreadsheetTitle', 'sheetName',
+          'nameColIndex', 'nisColIndex', 'kelasColIndex',
+          'qrColIndex', 'nfcUidColIndex', 'nfcPayloadColIndex',
+          'autoSyncOnScan', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidSheetConfig(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(configId) &&
+        isValidSheetConfig(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'spreadsheetId', 'spreadsheetTitle', 'sheetName',
+          'nameColIndex', 'nisColIndex', 'kelasColIndex',
+          'qrColIndex', 'nfcUidColIndex', 'nfcPayloadColIndex',
+          'autoSyncOnScan', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(configId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Kartu Santri",
+  "description": "Aplikasi pemindai kode QR dan chip NFC kartu santri dengan sinkronisasi cloud serta ekspor langsung ke file Excel (.xlsx) dan CSV/Google Sheets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
