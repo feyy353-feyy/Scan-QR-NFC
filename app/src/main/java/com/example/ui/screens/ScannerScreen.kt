@@ -73,6 +73,8 @@ import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.SantriRecord
 import com.example.scanner.NfcHardwareStatus
+import com.example.scanner.NfcReadMode
+import com.example.scanner.NfcScanResult
 import com.example.scanner.QrCameraScannerView
 import com.example.ui.PendingScanConflict
 import com.example.ui.UnassignedCardCapture
@@ -85,9 +87,12 @@ fun ScannerScreen(
     records: List<SantriRecord>,
     selectedSantri: SantriRecord?,
     nfcStatus: NfcHardwareStatus,
+    nfcReadMode: NfcReadMode,
+    lastNfcScan: NfcScanResult?,
     autoAdvanceEnabled: Boolean,
     pendingConflict: PendingScanConflict?,
     unassignedCapture: UnassignedCardCapture?,
+    onChangeNfcReadMode: (NfcReadMode) -> Unit,
     onSelectSantri: (SantriRecord) -> Unit,
     onNextSantri: () -> Unit,
     onToggleAutoAdvance: (Boolean) -> Unit,
@@ -159,7 +164,10 @@ fun ScannerScreen(
         // 3. Live NFC Reader Status & Tap Zone
         NfcTapZoneCard(
             nfcStatus = nfcStatus,
+            nfcReadMode = nfcReadMode,
             capturedNfcUid = selectedSantri?.nfcUid.orEmpty(),
+            lastNfcScan = lastNfcScan,
+            onChangeNfcReadMode = onChangeNfcReadMode,
             onOpenNfcSettings = {
                 try {
                     context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS))
@@ -524,7 +532,10 @@ private fun CameraPermissionCard(
 @Composable
 private fun NfcTapZoneCard(
     nfcStatus: NfcHardwareStatus,
+    nfcReadMode: NfcReadMode,
     capturedNfcUid: String,
+    lastNfcScan: NfcScanResult?,
+    onChangeNfcReadMode: (NfcReadMode) -> Unit,
     onOpenNfcSettings: () -> Unit
 ) {
     val pulse = rememberInfiniteTransition(label = "nfc_pulse")
@@ -549,75 +560,128 @@ private fun NfcTapZoneCard(
         colors = CardDefaults.cardColors(containerColor = containerColor),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(50.dp)
-                    .scale(if (nfcStatus == NfcHardwareStatus.READY) scale else 1f)
-                    .clip(CircleShape)
-                    .background(
-                        when (nfcStatus) {
-                            NfcHardwareStatus.READY -> MaterialTheme.colorScheme.secondary
-                            NfcHardwareStatus.DISABLED -> MaterialTheme.colorScheme.error
-                            NfcHardwareStatus.UNSUPPORTED -> MaterialTheme.colorScheme.outline
-                        }
-                    ),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Nfc,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondary,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = when (nfcStatus) {
-                        NfcHardwareStatus.READY -> "Sensor NFC Aktif"
-                        NfcHardwareStatus.DISABLED -> "NFC Belum Diaktifkan"
-                        NfcHardwareStatus.UNSUPPORTED -> "NFC Tidak Tersedia"
-                    },
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = when (nfcStatus) {
-                        NfcHardwareStatus.READY -> stringResource(R.string.nfc_ready)
-                        NfcHardwareStatus.DISABLED -> stringResource(R.string.nfc_disabled)
-                        NfcHardwareStatus.UNSUPPORTED -> stringResource(R.string.nfc_unsupported)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (capturedNfcUid.isNotBlank()) {
-                    Text(
-                        text = "Terbaca: $capturedNfcUid",
-                        fontFamily = JetBrainsMonoFamily,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                Box(
+                    modifier = Modifier
+                        .size(50.dp)
+                        .scale(if (nfcStatus == NfcHardwareStatus.READY) scale else 1f)
+                        .clip(CircleShape)
+                        .background(
+                            when (nfcStatus) {
+                                NfcHardwareStatus.READY -> MaterialTheme.colorScheme.secondary
+                                NfcHardwareStatus.DISABLED -> MaterialTheme.colorScheme.error
+                                NfcHardwareStatus.UNSUPPORTED -> MaterialTheme.colorScheme.outline
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Nfc,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondary,
+                        modifier = Modifier.size(26.dp)
                     )
+                }
+
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = when (nfcStatus) {
+                            NfcHardwareStatus.READY -> "Sensor NFC Aktif (${nfcReadMode.label})"
+                            NfcHardwareStatus.DISABLED -> "NFC Belum Diaktifkan"
+                            NfcHardwareStatus.UNSUPPORTED -> "NFC Tidak Tersedia"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = when (nfcStatus) {
+                            NfcHardwareStatus.READY -> stringResource(R.string.nfc_ready)
+                            NfcHardwareStatus.DISABLED -> stringResource(R.string.nfc_disabled)
+                            NfcHardwareStatus.UNSUPPORTED -> stringResource(R.string.nfc_unsupported)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val displayUid = capturedNfcUid.ifBlank { lastNfcScan?.uidHex.orEmpty() }
+                    if (displayUid.isNotBlank()) {
+                        val techInfo = lastNfcScan?.techList?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+                        Text(
+                            text = "Terbaca: $displayUid$techInfo",
+                            fontFamily = JetBrainsMonoFamily,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                if (nfcStatus == NfcHardwareStatus.DISABLED) {
+                    IconButton(
+                        onClick = onOpenNfcSettings,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("open_nfc_settings_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.cd_open_nfc_settings)
+                        )
+                    }
                 }
             }
 
-            if (nfcStatus == NfcHardwareStatus.DISABLED) {
-                IconButton(
-                    onClick = onOpenNfcSettings,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("open_nfc_settings_button")
+            if (nfcStatus == NfcHardwareStatus.READY) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = stringResource(R.string.cd_open_nfc_settings)
-                    )
+                    NfcReadMode.entries.forEach { mode ->
+                        val selected = nfcReadMode == mode
+                        if (selected) {
+                            FilledTonalButton(
+                                onClick = { onChangeNfcReadMode(mode) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("nfc_mode_${mode.name.lowercase()}")
+                            ) {
+                                Text(
+                                    text = mode.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = { onChangeNfcReadMode(mode) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("nfc_mode_${mode.name.lowercase()}")
+                            ) {
+                                Text(
+                                    text = mode.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

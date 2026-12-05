@@ -1,10 +1,16 @@
 package com.example
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.nfc.NfcAdapter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -81,6 +87,7 @@ import com.example.auth.authStateFlow
 import com.example.auth.signOutUser
 import com.example.data.SantriRepository
 import com.example.scanner.NfcCardReader
+import com.example.scanner.NfcReadMode
 import com.example.ui.SantriViewModel
 import com.example.ui.UiState
 import com.example.ui.UnassignedCardCapture
@@ -97,23 +104,83 @@ import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : ComponentActivity() {
     private val nfcCardReader = NfcCardReader()
+    private var isActivityResumed = false
+    private var nfcStateReceiverRegistered = false
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            KartuSantriTheme {
-                KartuSantriRoot(nfcCardReader = nfcCardReader)
+    private val nfcStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == NfcAdapter.ACTION_ADAPTER_STATE_CHANGED) {
+                if (isActivityResumed) {
+                    nfcCardReader.enable(this@MainActivity)
+                } else {
+                    nfcCardReader.refreshStatus(this@MainActivity)
+                }
             }
         }
     }
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        nfcCardReader.handleIntent(intent)
+        setContent {
+            KartuSantriTheme {
+                KartuSantriRoot(
+                    nfcCardReader = nfcCardReader,
+                    onChangeNfcReadMode = { mode -> nfcCardReader.setReadMode(this, mode) }
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        nfcCardReader.handleIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!nfcStateReceiverRegistered) {
+            try {
+                ContextCompat.registerReceiver(
+                    this,
+                    nfcStateReceiver,
+                    IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED),
+                    ContextCompat.RECEIVER_NOT_EXPORTED
+                )
+                nfcStateReceiverRegistered = true
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    override fun onStop() {
+        if (nfcStateReceiverRegistered) {
+            try {
+                unregisterReceiver(nfcStateReceiver)
+            } catch (_: Exception) {
+            }
+            nfcStateReceiverRegistered = false
+        }
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
+        isActivityResumed = true
         nfcCardReader.enable(this)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && isActivityResumed) {
+            nfcCardReader.enable(this)
+        }
+    }
+
     override fun onPause() {
+        isActivityResumed = false
         nfcCardReader.disable(this)
         super.onPause()
     }
@@ -131,7 +198,10 @@ private enum class AppDestination(
 }
 
 @Composable
-private fun KartuSantriRoot(nfcCardReader: NfcCardReader) {
+private fun KartuSantriRoot(
+    nfcCardReader: NfcCardReader,
+    onChangeNfcReadMode: (NfcReadMode) -> Unit
+) {
     val context = LocalContext.current
     val auth = remember(context) {
         try {
@@ -158,7 +228,8 @@ private fun KartuSantriRoot(nfcCardReader: NfcCardReader) {
             AuthenticatedWorkspace(
                 currentUserId = user.uid,
                 userEmail = user.email.orEmpty(),
-                nfcCardReader = nfcCardReader
+                nfcCardReader = nfcCardReader,
+                onChangeNfcReadMode = onChangeNfcReadMode
             )
         }
     }
@@ -227,7 +298,8 @@ private fun FirebaseConfigRequiredScreen() {
 private fun AuthenticatedWorkspace(
     currentUserId: String,
     userEmail: String,
-    nfcCardReader: NfcCardReader
+    nfcCardReader: NfcCardReader,
+    onChangeNfcReadMode: (NfcReadMode) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -262,6 +334,8 @@ private fun AuthenticatedWorkspace(
     val pendingConflict by viewModel.pendingConflict.collectAsStateWithLifecycle()
     val unassignedCapture by viewModel.unassignedCapture.collectAsStateWithLifecycle()
     val nfcStatus by nfcCardReader.hardwareStatus.collectAsStateWithLifecycle()
+    val nfcReadMode by nfcCardReader.readMode.collectAsStateWithLifecycle()
+    val lastNfcScan by nfcCardReader.lastScan.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var activeTab by rememberSaveable { mutableStateOf(AppDestination.SANTRI) }
@@ -444,9 +518,12 @@ private fun AuthenticatedWorkspace(
                                     records = allRecords,
                                     selectedSantri = selectedSantri,
                                     nfcStatus = nfcStatus,
+                                    nfcReadMode = nfcReadMode,
+                                    lastNfcScan = lastNfcScan,
                                     autoAdvanceEnabled = autoAdvanceEnabled,
                                     pendingConflict = pendingConflict,
                                     unassignedCapture = unassignedCapture,
+                                    onChangeNfcReadMode = onChangeNfcReadMode,
                                     onSelectSantri = { viewModel.selectSantriForScanning(it.id) },
                                     onNextSantri = { viewModel.selectNextIncompleteSantri() },
                                     onToggleAutoAdvance = viewModel::toggleAutoAdvance,
